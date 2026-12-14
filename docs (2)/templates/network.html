@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <div class="card-header-flex">
+        <div>
+            <h1>Diagram Jaringan Proyek (Activity on Node — AON)</h1>
+            <p class="subtitle">Visualisasi topologi proyek menggunakan Plotly & NetworkX. Arahkan kursor pada simpul untuk melihat detail waktu dan slack.</p>
+        </div>
+        <div>
+            <a href="{{ url_for('cpm_page') }}" class="btn btn-secondary">📐 Tabel Analisis CPM</a>
+            <a href="{{ url_for('gantt_page') }}" class="btn btn-primary">📊 Gantt Chart</a>
+        </div>
+    </div>
+</div>
+
+{% if not has_activities %}
+    <div class="card empty-state">
+        <div class="empty-icon">🔗</div>
+        <h2>Data Aktivitas Belum Tersedia</h2>
+        <p>Silakan isi data aktivitas dan ketergantungannya untuk membangun diagram jaringan AON.</p>
+        <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+    </div>
+{% else %}
+    <!-- Diagram Jaringan AON (Plotly Interactive) -->
+    <div class="card card-accent-top" style="padding: 1.25rem;">
+        <div class="network-legend" style="display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.85rem; background: var(--bg-primary); border-radius: 10px; margin-bottom: 1rem;">
+            <span><strong>Anatomi Simpul AON:</strong></span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 13px; height: 13px; border-radius: 3px; background: #4ea8de; display: inline-block;"></span>
+                <strong>ES</strong> (Biru - Kiri Atas)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 13px; height: 13px; border-radius: 3px; background: #adb5bd; display: inline-block;"></span>
+                <strong>LS</strong> (Abu-abu - Kiri Bawah)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 13px; height: 13px; border-radius: 3px; background: #f5ba42; display: inline-block;"></span>
+                <strong>ID & Durasi</strong> (Kuning - Tengah)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 13px; height: 13px; border-radius: 3px; background: #b86218; display: inline-block;"></span>
+                <strong>EF</strong> (Cokelat - Kanan Atas)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 13px; height: 13px; border-radius: 3px; background: #2ec4b6; display: inline-block;"></span>
+                <strong>LF</strong> (Toska - Kanan Bawah)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 22px; height: 3px; background: #ef4444; display: inline-block;"></span>
+                <strong>Jalur Kritis</strong> (Merah)
+            </span>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 22px; height: 2px; background: #ffffff; border: 1px solid #94a3b8; display: inline-block;"></span>
+                Ketergantungan Biasa
+            </span>
+        </div>
+
+        <div class="plotly-container" style="min-height: 560px; width: 100%; border-radius: 12px; overflow: hidden;">
+            {{ plot_html|safe }}
+        </div>
+    </div>
+
+    <!-- Informasi Navigasi & Petunjuk -->
+    <div class="card">
+        <h3>💡 Petunjuk Membaca Diagram Jaringan AON Standar</h3>
+        <ul style="font-size: 0.88rem; padding-left: 1.25rem; line-height: 1.7; color: var(--text-secondary);">
+            <li><strong>Simpul Start:</strong> Berada di paling kiri sebagai titik awal seluruh proyek dengan durasi <code>0</code>, mengalirkan panah ketergantungan ke semua aktivitas awal.</li>
+            <li><strong>Format 6 Bidang Lingkaran:</strong> Setiap lingkaran simpul terbagi menjadi 6 area penunjuk:
+                <code>ES (Kiri Atas)</code>, <code>LS (Kiri Bawah)</code>, <code>Nama/ID (Tengah Atas)</code>, <code>Durasi (Tengah Bawah)</code>, <code>EF (Kanan Atas)</code>, dan <code>LF (Kanan Bawah)</code>.</li>
+            <li><strong>Identifikasi Jalur Kritis:</strong> Aktivitas dengan <code>Slack = 0</code> (di mana <code>ES = LS</code> dan <code>EF = LF</code>) dihubungkan dengan panah merah tebal sebagai lintasan terpanjang penentu durasi proyek.</li>
+            <li><strong>Hover Interaktif:</strong> Dekatkan kursor pada lingkaran mana pun untuk melihat tooltip informasi waktu CPM lengkap beserta nama aktivitas dan total slack.</li>
+            <li><strong>Navigasi Plotly:</strong> Gunakan toolbar interaktif di pojok kanan atas grafik untuk melakukan zoom, pan, atau mengunduh gambar diagram.</li>
+        </ul>
+    </div>
+{% endif %}
+{% endblock %}

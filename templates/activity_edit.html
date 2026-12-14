@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Edit Aktivitas</h1>
+    <p class="subtitle">Memperbarui rincian aktivitas <strong>{{ activity.id }} — {{ activity.name }}</strong></p>
+</div>
+
+<div class="card" style="max-width: 650px;">
+    <form action="{{ url_for('edit_activity', activity_id=activity.id) }}" method="post" class="standard-form">
+        <div class="form-row">
+            <div class="form-group col" style="flex: 1;">
+                <label>ID Aktivitas</label>
+                <input type="text" value="{{ activity.id }}" disabled>
+                <small class="form-hint">ID tidak dapat diubah saat edit.</small>
+            </div>
+
+            <div class="form-group col" style="flex: 2;">
+                <label for="name">Nama Aktivitas <span class="required">*</span></label>
+                <input type="text" id="name" name="name" required value="{{ activity.name }}">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Predecessor (Aktivitas Pendahulu)</label>
+            <div class="predecessor-select-container">
+                {% for act in all_activities %}
+                    {% if act.id != activity.id %}
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="predecessors" value="{{ act.id }}"
+                                   {% if act.id in activity.predecessors %}checked{% endif %}>
+                            <code>{{ act.id }}</code> — {{ act.name }}
+                        </label>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <small class="form-hint">Aktivitas tidak dapat menjadi predecessor dirinya sendiri.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="duration">Durasi CPM (Bilangan Bulat) <span class="required">*</span></label>
+            <input type="number" min="1" step="1" id="duration" name="duration" required value="{{ activity.duration }}" oninput="autoFillPert(this.value)">
+        </div>
+
+        <div class="pert-input-box">
+            <div class="pert-box-header">
+                <strong>Estimasi Waktu PERT (a ≤ m ≤ b)</strong>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="syncPertWithDuration()">Isi dari Durasi CPM</button>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="a">Optimis (a) <span class="required">*</span></label>
+                    <input type="number" step="any" min="0" id="a" name="a" required value="{{ activity.a }}">
+                </div>
+                <div class="form-group col">
+                    <label for="m">Paling Mungkin (m) <span class="required">*</span></label>
+                    <input type="number" step="any" min="0" id="m" name="m" required value="{{ activity.m }}">
+                </div>
+                <div class="form-group col">
+                    <label for="b">Pesimis (b) <span class="required">*</span></label>
+                    <input type="number" step="any" min="0" id="b" name="b" required value="{{ activity.b }}">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions" style="margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-primary">💾 Simpan Perubahan</button>
+            <a href="{{ url_for('activities') }}" class="btn btn-secondary">Batal</a>
+        </div>
+    </form>
+</div>
+
+<script>
+  function calculatePertValues(dur) {
+    const m = parseFloat(dur);
+    if (isNaN(m) || m <= 0) return null;
+    // Rumus: a = m - (20% * m), m = durasi CPM, b = m + (40% * m)
+    const a = Math.round((m - (0.20 * m)) * 100) / 100;
+    const b = Math.round((m + (0.40 * m)) * 100) / 100;
+    return { a, m, b };
+  }
+
+  function autoFillPert(val) {
+    const res = calculatePertValues(val);
+    if (res) {
+      const aField = document.getElementById('a');
+      const mField = document.getElementById('m');
+      const bField = document.getElementById('b');
+      if (!aField.value && !mField.value && !bField.value) {
+        aField.value = res.a;
+        mField.value = res.m;
+        bField.value = res.b;
+      }
+    }
+  }
+
+  function syncPertWithDuration() {
+    const durVal = document.getElementById('duration').value;
+    const res = calculatePertValues(durVal);
+    if (res) {
+      document.getElementById('a').value = res.a;
+      document.getElementById('m').value = res.m;
+      document.getElementById('b').value = res.b;
+    }
+  }
+</script>
+{% endblock %}

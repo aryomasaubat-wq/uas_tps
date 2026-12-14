@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Edit Proyek</h1>
+    <p class="subtitle">Memperbarui informasi proyek <strong>{{ project.name }}</strong> (<code>{{ project.id }}</code>)</p>
+</div>
+
+<div class="card" style="max-width: 650px;">
+    <form action="{{ url_for('edit_project', project_id=project.id) }}" method="post" class="standard-form">
+        <div class="form-group">
+            <label>ID Proyek</label>
+            <input type="text" value="{{ project.id }}" disabled>
+            <small class="form-hint">ID proyek bersifat unik dan permanen.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="name">Nama Proyek <span class="required">*</span></label>
+            <input type="text" id="name" name="name" required value="{{ project.name }}">
+        </div>
+
+        <div class="form-group">
+            <label for="description">Deskripsi Proyek</label>
+            <textarea id="description" name="description" rows="3">{{ project.description or '' }}</textarea>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group col">
+                <label for="start_date">Tanggal Mulai</label>
+                <input type="date" id="start_date" name="start_date" value="{{ project.start_date or '' }}">
+            </div>
+
+            <div class="form-group col">
+                <label for="time_unit">Satuan Waktu <span class="required">*</span></label>
+                <select id="time_unit" name="time_unit">
+                    <option value="hari" {% if project.time_unit == 'hari' %}selected{% endif %}>Hari</option>
+                    <option value="minggu" {% if project.time_unit == 'minggu' %}selected{% endif %}>Minggu</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="target">Target Penyelesaian Proyek (T) <span class="required">*</span></label>
+            <input type="number" step="any" min="0.1" id="target" name="target" required value="{{ project.target }}">
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">💾 Simpan Perubahan</button>
+            <a href="{{ url_for('projects') }}" class="btn btn-secondary">Batal</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

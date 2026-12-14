@@ -1,0 +1,233 @@
+{
+  "project": {
+    "id": "PRJ 01",
+    "name": "Pembangunan Kost",
+    "description": "Pembangunan Kost",
+    "start_date": "2026-02-04",
+    "target": 120.0,
+    "time_unit": "hari"
+  },
+  "activities": [
+    {
+      "id": "A",
+      "name": "Persiapan Lahan",
+      "predecessors": [],
+      "duration": 5,
+      "a": 4,
+      "m": 5,
+      "b": 7
+    },
+    {
+      "id": "B",
+      "name": "Pengukuran dan Bouwplank",
+      "predecessors": [
+        "A"
+      ],
+      "duration": 3,
+      "a": 2.4,
+      "m": 3.0,
+      "b": 4.2
+    },
+    {
+      "id": "C",
+      "name": "Penggalian Tanah",
+      "predecessors": [
+        "B"
+      ],
+      "duration": 7,
+      "a": 5.6,
+      "m": 7.0,
+      "b": 9.8
+    },
+    {
+      "id": "D",
+      "name": "Pembuatan Pondasi",
+      "predecessors": [
+        "C"
+      ],
+      "duration": 12,
+      "a": 9.6,
+      "m": 12.0,
+      "b": 16.8
+    },
+    {
+      "id": "E",
+      "name": "Sloof dan kolom dasar",
+      "predecessors": [
+        "D"
+      ],
+      "duration": 10,
+      "a": 8.0,
+      "m": 10.0,
+      "b": 14.0
+    },
+    {
+      "id": "F",
+      "name": "Dinding Lantai 1",
+      "predecessors": [
+        "E"
+      ],
+      "duration": 12,
+      "a": 9.6,
+      "m": 12.0,
+      "b": 16.8
+    },
+    {
+      "id": "G",
+      "name": "Balok dan plat lantai 2",
+      "predecessors": [
+        "F"
+      ],
+      "duration": 10,
+      "a": 8,
+      "m": 10,
+      "b": 14
+    },
+    {
+      "id": "H",
+      "name": "Dinding Lantai 2",
+      "predecessors": [
+        "G"
+      ],
+      "duration": 10,
+      "a": 8,
+      "m": 10,
+      "b": 14
+    },
+    {
+      "id": "I",
+      "name": "Pemasangan Atap",
+      "predecessors": [
+        "H"
+      ],
+      "duration": 8,
+      "a": 6.4,
+      "m": 8.0,
+      "b": 11.2
+    },
+    {
+      "id": "J",
+      "name": "Instalasi listrik dan air",
+      "predecessors": [
+        "F",
+        "H"
+      ],
+      "duration": 8,
+      "a": 6.4,
+      "m": 8.0,
+      "b": 11.2
+    },
+    {
+      "id": "K",
+      "name": "Kusen, Pintu, jendela",
+      "predecessors": [
+        "F",
+        "H"
+      ],
+      "duration": 6,
+      "a": 4.8,
+      "m": 6.0,
+      "b": 8.4
+    },
+    {
+      "id": "L",
+      "name": "Plesteran dan acian",
+      "predecessors": [
+        "J",
+        "K"
+      ],
+      "duration": 10,
+      "a": 8,
+      "m": 10,
+      "b": 14
+    },
+    {
+      "id": "M",
+      "name": "Pemasangan Keramik",
+      "predecessors": [
+        "L"
+      ],
+      "duration": 7,
+      "a": 5.6,
+      "m": 7.0,
+      "b": 9.8
+    },
+    {
+      "id": "N",
+      "name": "Pengecatan & finishing",
+      "predecessors": [
+        "I",
+        "M"
+      ],
+      "duration": 8,
+      "a": 6.4,
+      "m": 8.0,
+      "b": 11.2
+    },
+    {
+      "id": "O",
+      "name": "Pembersihan & Serah Terimah",
+      "predecessors": [
+        "N"
+      ],
+      "duration": 4,
+      "a": 3.2,
+      "m": 4.0,
+      "b": 5.6
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Perlambat Aktivitas Nonkritis K dimulai di hari ke 72",
+      "type": "schedule_later",
+      "changes": [
+        {
+          "activity_id": "K",
+          "field": "schedule_shift",
+          "mode": "shift_later",
+          "amount": 2,
+          "delta": 2,
+          "old": 69,
+          "new": 71
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Perlambat Aktivitas Kritis J dimulai dari hari ke 72",
+      "type": "schedule_later",
+      "changes": [
+        {
+          "activity_id": "J",
+          "field": "schedule_shift",
+          "mode": "shift_later",
+          "amount": 3,
+          "delta": 3,
+          "old": 69,
+          "new": 72
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "Percepat Aktivitas kritis",
+      "type": "duration_shorten",
+      "changes": [
+        {
+          "activity_id": "D",
+          "field": "duration",
+          "mode": "shorten_duration",
+          "amount": 2,
+          "delta": -2,
+          "old": 12,
+          "new": 10
+        }
+      ]
+    }
+  ],
+  "report_notes": {
+    "conclusion": "",
+    "recommendation": ""
+  }
+}

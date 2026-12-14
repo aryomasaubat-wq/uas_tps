@@ -1,0 +1,145 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <div class="card-header-flex">
+    <div>
+      <h1>Analisis Critical Path Method (CPM)</h1>
+      <p class="subtitle">Perhitungan jadwal deterministik: Forward Pass (ES, EF), Backward Pass (LS, LF), Total Slack, dan Jalur Kritis.</p>
+    </div>
+    <div>
+      <a href="{{ url_for('network_page') }}" class="btn btn-secondary">🔗 Lihat Diagram Jaringan (AON)</a>
+      <a href="{{ url_for('gantt_page') }}" class="btn btn-primary">📊 Lihat Gantt Chart</a>
+    </div>
+  </div>
+</div>
+
+{% if not cpm_data %}
+<div class="card empty-state">
+  <div class="empty-icon">📐</div>
+  <h2>Data Aktivitas Belum Tersedia</h2>
+  <p>Silakan tambahkan aktivitas proyek dan ketergantungannya terlebih dahulu untuk menjalankan analisis CPM.</p>
+  <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+</div>
+{% else %}
+<!-- Kartu Ringkasan Hasil CPM -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-title">Durasi Total Proyek</div>
+    <div class="kpi-value">{{ cpm_data.durasi_proyek }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">Maksimum Early Finish (EF) seluruh aktivitas</div>
+  </div>
+
+  <div class="kpi-card highlight-critical">
+    <div class="kpi-title">Aktivitas Kritis</div>
+    <div class="kpi-value">{{ cpm_data.aktivitas_kritis|length }} <span class="unit">/ {{ cpm_data.tabel|length }}</span></div>
+    <div class="kpi-sub">Aktivitas dengan nilai Slack = 0</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Jumlah Jalur Kritis</div>
+    <div class="kpi-value">{{ cpm_data.jalur_kritis|length }}</div>
+    <div class="kpi-sub">Lintasan terpanjang dari awal ke akhir proyek</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Target Awal Proyek</div>
+    <div class="kpi-value">{{ active_project_info.target }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">
+      {% if active_project_info.target >= cpm_data.durasi_proyek %}
+      <span style="color: var(--success); font-weight: 600">✅ Target mencukupi (selisih +{{ "%.1f"|format(active_project_info.target - cpm_data.durasi_proyek) }})</span>
+      {% else %}
+      <span style="color: var(--critical); font-weight: 600">⚠️ Target terlambat (defisit {{ "%.1f"|format(cpm_data.durasi_proyek - active_project_info.target) }})</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Kotak Jalur Kritis -->
+<div class="card" style="border-left: 4px solid var(--critical)">
+  <div class="card-header-flex">
+    <h3>🔴 Jalur Kritis Teridentifikasi (Critical Paths)</h3>
+    <span class="badge-critical">{{ cpm_data.jalur_kritis|length }} Jalur</span>
+  </div>
+  <p class="text-muted" style="margin-bottom: 0.75rem">
+    Aktivitas pada jalur kritis tidak memiliki toleransi keterlambatan (Slack = 0). Keterlambatan pada aktivitas kritis akan langsung menunda tanggal penyelesaian proyek secara keseluruhan.
+  </p>
+  <ul class="path-list">
+    {% for item in cpm_data.jalur_kritis_formatted %}
+    <li>
+      <span class="badge-critical" style="font-size: 0.88rem; padding: 0.35rem 0.8rem"> {{ item.jalur }} </span>
+      <span class="text-muted" style="margin-left: 0.5rem; font-size: 0.85rem"> (Durasi lintasan: {{ item.durasi }} {{ active_project_info.time_unit }}) </span>
+    </li>
+    {% endfor %}
+  </ul>
+  <small class="form-hint"> ✓ Terverifikasi: Total durasi setiap jalur kritis tepat sama dengan durasi proyek ({{ cpm_data.durasi_proyek }} {{ active_project_info.time_unit }}). </small>
+</div>
+
+<!-- Tabel Hasil Lengkap Perhitungan CPM -->
+<div class="card">
+  <div class="card-header-flex">
+    <h3>📋 Tabel Jadwal CPM (Urutan Topologis)</h3>
+    <span class="badge-active">{{ cpm_data.tabel|length }} Aktivitas</span>
+  </div>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nama Aktivitas</th>
+          <th>Predecessor</th>
+          <th>Durasi (D)</th>
+          <th>Early Start (ES)</th>
+          <th>Early Finish (EF)</th>
+          <th>Late Start (LS)</th>
+          <th>Late Finish (LF)</th>
+          <th>Total Slack</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in cpm_data.tabel %}
+        <tr class="{% if row.kritis %}row-critical{% endif %}">
+          <td>
+            <strong><code>{{ row.id }}</code></strong>
+          </td>
+          <td>{{ row.name }}</td>
+          <td>
+            {% if row.predecessors and row.predecessors|length > 0 %} {% for p in row.predecessors %}
+            <span class="badge-pred">{{ p }}</span>
+            {% endfor %} {% else %}
+            <span class="text-muted"><em>Awal</em></span>
+            {% endif %}
+          </td>
+          <td><strong>{{ row.duration }}</strong></td>
+          <td>{{ "%.1f"|format(row.ES) if row.ES % 1 != 0 else row.ES|int }}</td>
+          <td>{{ "%.1f"|format(row.EF) if row.EF % 1 != 0 else row.EF|int }}</td>
+          <td>{{ "%.1f"|format(row.LS) if row.LS % 1 != 0 else row.LS|int }}</td>
+          <td>{{ "%.1f"|format(row.LF) if row.LF % 1 != 0 else row.LF|int }}</td>
+          <td>
+            <strong> {{ "%.2f"|format(row.slack) if row.slack % 1 != 0 else row.slack|int }} </strong>
+          </td>
+          <td>
+            {% if row.kritis %}
+            <span class="badge-critical">KRITIS</span>
+            {% else %}
+            <span class="badge-non-critical">NON-KRITIS</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top: 1.5rem; background: var(--bg-primary); padding: 1rem; border-radius: 8px">
+    <strong>Keterangan Rumus CPM:</strong>
+    <ul style="font-size: 0.85rem; margin-top: 0.5rem; padding-left: 1.25rem; line-height: 1.6; color: var(--text-secondary)">
+      <li><strong>Early Start (ES):</strong> Waktu paling awal aktivitas dapat dimulai. <code>ES = max(EF seluruh predecessor)</code> (0 untuk aktivitas awal).</li>
+      <li><strong>Early Finish (EF):</strong> Waktu paling awal aktivitas dapat diselesaikan. <code>EF = ES + Durasi</code>.</li>
+      <li><strong>Late Finish (LF):</strong> Waktu paling lambat aktivitas harus selesai tanpa menunda proyek. <code>LF = min(LS seluruh successor)</code> (Durasi proyek untuk aktivitas akhir).</li>
+      <li><strong>Late Start (LS):</strong> Waktu paling lambat aktivitas harus dimulai. <code>LS = LF - Durasi</code>.</li>
+      <li><strong>Total Slack:</strong> Toleransi penundaan waktu. <code>Slack = LS - ES = LF - EF</code>. Jika Slack = 0, aktivitas berstatus <strong>KRITIS</strong>.</li>
+    </ul>
+  </div>
+</div>
+{% endif %} {% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <div class="card-header-flex">
+    <div>
+      <h1>Gantt Chart Interaktif</h1>
+      <p class="subtitle">Visualisasi jadwal proyek berdasarkan hasil CPM: jadwal tercepat (<strong>ES–EF</strong>) dan jadwal paling lambat tanpa menunda proyek (<strong>LS–LF</strong>).</p>
+    </div>
+    {% if has_activities %}
+    <div class="export-btn-group" style="display: flex; gap: 0.5rem">
+      <a href="{{ url_for('export_gantt', format='png') }}" class="btn btn-secondary" title="Unduh gambar resolusi tinggi PNG (ES–EF)"> 🖼️ Ekspor PNG (ES–EF) </a>
+      <a href="{{ url_for('export_gantt', format='html') }}" class="btn btn-primary" title="Unduh file HTML interaktif mandiri (ES–EF)"> 🌐 Ekspor HTML (ES–EF) </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not has_activities %}
+<div class="card empty-state">
+  <div class="empty-icon">📊</div>
+  <h2>Data Aktivitas Belum Tersedia</h2>
+  <p>Silakan tambahkan data aktivitas proyek terlebih dahulu untuk membangun Gantt Chart.</p>
+  <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+</div>
+{% else %}
+<!-- Kartu Ringkasan Gantt -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-title">Durasi Total Jadwal</div>
+    <div class="kpi-value">{{ durasi_proyek }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">Garis batas deadline proyek</div>
+  </div>
+
+  <div class="kpi-card highlight-critical">
+    <div class="kpi-title">Batang Kritis (Merah)</div>
+    <div class="kpi-value">{{ total_kritis }} <span class="unit">aktivitas</span></div>
+    <div class="kpi-sub">Tidak boleh tertunda (Slack = 0)</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Batang Non-Kritis (Biru)</div>
+    <div class="kpi-value">{{ total_non_kritis }} <span class="unit">aktivitas</span></div>
+    <div class="kpi-sub">Memiliki kelonggaran waktu (Slack > 0)</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Total Baris Aktivitas</div>
+    <div class="kpi-value">{{ total_aktivitas }}</div>
+    <div class="kpi-sub">Tersusun menurut urutan ketergantungan</div>
+  </div>
+</div>
+
+<!-- Grafik Gantt Chart ES–EF -->
+<div class="card" style="padding: 1.25rem">
+  <div class="card-header-flex" style="margin-bottom: 0.75rem">
+    <div>
+      <h3 style="margin: 0">1. Gantt Chart ES–EF (Jadwal Tercepat / Early Schedule)</h3>
+      <p class="text-muted" style="margin: 0.25rem 0 0 0">Setiap aktivitas dimulai pada <strong>Early Start (ES)</strong> dan selesai pada <strong>Early Finish (EF)</strong>.</p>
+    </div>
+    <div class="export-btn-group" style="display: flex; gap: 0.5rem">
+      <a href="{{ url_for('export_gantt', format='png', mode='early') }}" class="btn btn-sm btn-secondary">PNG</a>
+      <a href="{{ url_for('export_gantt', format='html', mode='early') }}" class="btn btn-sm btn-primary">HTML</a>
+    </div>
+  </div>
+  <div class="gantt-container" style="width: 100%; min-height: 440px">{{ plot_html|safe }}</div>
+</div>
+
+<!-- Grafik Gantt Chart LS–LF -->
+<div class="card" style="padding: 1.25rem">
+  <div class="card-header-flex" style="margin-bottom: 0.75rem">
+    <div>
+      <h3 style="margin: 0">2. Gantt Chart LS–LF (Jadwal Terlambat / Late Schedule)</h3>
+      <p class="text-muted" style="margin: 0.25rem 0 0 0">Setiap aktivitas dimulai pada <strong>Late Start (LS)</strong> dan selesai pada <strong>Late Finish (LF)</strong>. Aktivitas non-kritis bergeser sejauh nilai slack-nya tanpa menunda target penyelesaian proyek.</p>
+    </div>
+    <div class="export-btn-group" style="display: flex; gap: 0.5rem">
+      <a href="{{ url_for('export_gantt', format='png', mode='late') }}" class="btn btn-sm btn-secondary">PNG</a>
+      <a href="{{ url_for('export_gantt', format='html', mode='late') }}" class="btn btn-sm btn-primary">HTML</a>
+    </div>
+  </div>
+  <div class="gantt-container" style="width: 100%; min-height: 440px">{{ plot_ls_html|safe }}</div>
+</div>
+
+<!-- Informasi Petunjuk Membaca Gantt -->
+<div class="card">
+  <h3>💡 Fitur & Petunjuk Gantt Chart</h3>
+  <ul style="font-size: 0.88rem; padding-left: 1.25rem; line-height: 1.6; color: var(--text-secondary)">
+    <li><strong>ES–EF vs LS–LF:</strong> Grafik pertama menampilkan jadwal paling awal (ES–EF), sedangkan grafik kedua menampilkan batas jadwal paling akhir (LS–LF) sebelum proyek mengalami keterlambatan.</li>
+    <li><strong>Skala Waktu Numerik:</strong> Sumbu horizontal merepresentasikan waktu relatif ({{ active_project_info.time_unit }} ke-0, 1, 2, ...).</li>
+    <li><strong>Urutan Topologis:</strong> Aktivitas disusun dari atas ke bawah mengikuti alur pengerjaan awal hingga akhir.</li>
+    <li><strong>Aktivitas Kritis vs Non-Kritis:</strong> Aktivitas kritis (merah) memiliki posisi batang yang sama pada ES–EF dan LS–LF (Slack = 0), sedangkan aktivitas non-kritis (biru) bergeser ke kanan pada LS–LF.</li>
+    <li><strong>Interaktivitas & Tooltip:</strong> Arahkan kursor pada batang untuk melihat rincian waktu mulai (ES/LS), waktu selesai (EF/LF), durasi, dan total slack.</li>
+    <li><strong>Ekspor File:</strong> Gunakan tombol <em>PNG</em> atau <em>HTML</em> untuk mengunduh masing-masing grafik ES–EF maupun LS–LF.</li>
+  </ul>
+</div>
+{% endif %} {% endblock %}

@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <div class="card-header-flex">
+        <div>
+            <h1>Simulasi Skenario</h1>
+            <p class="subtitle">Geser jadwal pelaksanaan aktivitas (ke {{ active_project_info.time_unit }} sebelum atau sesudah) maupun perpanjang/perpendek durasi aktivitas pada salinan data, hitung ulang CPM/PERT, lalu bandingkan dengan jadwal awal. Data dasar tidak berubah.</p>
+        </div>
+    </div>
+</div>
+
+{% if not has_activities %}
+    <div class="card empty-state">
+        <div class="empty-icon">🔄</div>
+        <h2>Data Aktivitas Belum Tersedia</h2>
+        <p>Simulasi membutuhkan proyek aktif beserta aktivitas. Tambahkan data terlebih dahulu.</p>
+        <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+    </div>
+{% else %}
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">Durasi Jadwal Awal</div>
+            <div class="kpi-value">{{ cpm_awal.durasi_proyek }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+            <div class="kpi-sub">Hasil CPM data dasar</div>
+        </div>
+        <div class="kpi-card highlight-critical">
+            <div class="kpi-title">Aktivitas Kritis Awal</div>
+            <div class="kpi-value">{{ cpm_awal.aktivitas_kritis|length }}</div>
+            <div class="kpi-sub">{{ cpm_awal.aktivitas_kritis|join(', ') }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">Jumlah Skenario</div>
+            <div class="kpi-value">{{ scenarios|length }}</div>
+            <div class="kpi-sub">Tersimpan di JSON proyek</div>
+        </div>
+    </div>
+
+{% macro render_change_row(act_id='', mode_val='', amount_val='', removable=false) %}
+<div class="change-row-card change-row">
+    <div>
+        <select name="change_activity" aria-label="Pilih aktivitas">
+            {% for act in activities %}
+                {% set es_val = cpm_awal.hasil[act.id].ES %}
+                {% set es_txt = es_val|int if es_val == es_val|int else "%.2f"|format(es_val) %}
+                <option value="{{ act.id }}"
+                        data-es="{{ es_val }}"
+                        data-dur="{{ act.duration }}"
+                        {% if act_id == act.id %}selected{% endif %}>
+                    {{ act.id }} — {{ act.name }} ({{ active_project_info.time_unit }} ke-{{ es_txt }}, durasi {{ act.duration }})
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <select name="change_mode" aria-label="Jenis perubahan">
+            {% for mkey, mlabel in mode_perubahan.items() %}
+                <option value="{{ mkey }}" {% if mode_val == mkey %}selected{% endif %}>{{ mlabel }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="change-row-grid">
+        <div class="col-amount">
+            <input type="number" min="1" step="1" name="change_amount" required
+                   placeholder="Jumlah {{ active_project_info.time_unit }} (misal: 2)"
+                   value="{{ amount_val }}">
+        </div>
+        {% if removable %}
+            <button type="button" class="btn btn-sm btn-danger change-row-remove" onclick="removeChangeRow(this)" title="Hapus baris">✕</button>
+        {% endif %}
+    </div>
+    <div class="change-row-preview" style="display:none;"></div>
+</div>
+{% endmacro %}
+
+    <div class="two-column-layout">
+        <div class="card">
+            <h3>➕ Buat Skenario</h3>
+            <form action="{{ url_for('simulation_page') }}" method="post" class="standard-form">
+                <div class="form-group">
+                    <label for="name">Nama skenario <span class="required">*</span></label>
+                    <input type="text" id="name" name="name" required placeholder="misal: Geser jadwal H maju 2 {{ active_project_info.time_unit }}"
+                           value="{{ form_data.name if form_data else '' }}">
+                </div>
+                <div class="form-group">
+                    <label for="type">Tipe (template perubahan)</label>
+                    <select id="type" name="type">
+                        {% for key, label in tipe_skenario_form.items() %}
+                            <option value="{{ key }}" {% if form_data and form_data.type == key %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="form-hint">Memilih tipe otomatis menyesuaikan jenis perubahan di bawah (atau pilih Kustom untuk campuran).</small>
+                </div>
+                <div class="form-group">
+                    <label>Daftar perubahan jadwal / durasi</label>
+                    <div id="change-rows">
+                        {% if form_data and form_data.changes %}
+                            {% for ch in form_data.changes %}
+                                {{ render_change_row(ch.get('activity_id', ''), ch.get('mode', ''), ch.get('amount', ''), not loop.first) }}
+                            {% endfor %}
+                        {% else %}
+                            {{ render_change_row() }}
+                        {% endif %}
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="addChangeRow()">+ Tambah baris perubahan</button>
+                    <small class="form-hint">Pergeseran mengubah waktu mulai yang dijadwalkan; predecessor tetap harus selesai lebih dulu, slack dihitung ulang, dan penerus mengikuti jadwal baru.</small>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Simpan Skenario</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header-flex">
+                <h3>📋 Skenario Tersimpan</h3>
+            </div>
+            {% if scenarios %}
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nama</th>
+                                <th>Tipe</th>
+                                <th>Perubahan</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sc in scenarios %}
+                                <tr class="{% if selected and selected.id == sc.id %}row-critical{% endif %}">
+                                    <td><code>{{ sc.id }}</code></td>
+                                    <td>{{ sc.name }}</td>
+                                    <td>{{ tipe_skenario.get(sc.type, sc.type) }}</td>
+                                    <td>
+                                        {% for ch in sc.changes %}
+                                            <span class="badge-pred">{{ format_perubahan(ch, active_project_info.time_unit) }}</span>
+                                        {% endfor %}
+                                    </td>
+                                    <td>
+                                        <div class="action-btn-group">
+                                            <a class="btn btn-sm btn-primary" href="{{ url_for('simulation_compare', scenario_id=sc.id) }}">Bandingkan</a>
+                                            <form action="{{ url_for('simulation_duplicate', scenario_id=sc.id) }}" method="post" style="display:inline;">
+                                                <button class="btn btn-sm btn-secondary" type="submit">Duplikasi</button>
+                                            </form>
+                                            <form action="{{ url_for('simulation_delete', scenario_id=sc.id) }}" method="post" style="display:inline;" onsubmit="return confirm('Hapus skenario {{ sc.id }}?');">
+                                                <button class="btn btn-sm btn-danger" type="submit">Hapus</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted">Belum ada skenario. Buat skenario untuk menguji pergeseran jadwal (maju/mundur) maupun perpanjangan/pemendekan durasi aktivitas.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📈 Analisis Sensitivitas (+1 satuan durasi)</h3>
+        <p class="text-muted">Setiap aktivitas ditambah 1 {{ active_project_info.time_unit }} secara terpisah. Aktivitas dengan Δ durasi proyek terbesar paling berpengaruh.</p>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nama</th>
+                        <th>Status awal</th>
+                        <th>Slack</th>
+                        <th>Durasi proyek bila +1</th>
+                        <th>Δ Durasi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in sensitivitas %}
+                        <tr class="{% if row.delta_durasi > 0 %}row-critical{% endif %}">
+                            <td><code>{{ row.id }}</code></td>
+                            <td>{{ row.name }}</td>
+                            <td>
+                                {% if row.kritis %}<span class="badge-critical">KRITIS</span>
+                                {% else %}<span class="badge-non-critical">NON-KRITIS</span>{% endif %}
+                            </td>
+                            <td>{{ "%.2f"|format(row.slack) }}</td>
+                            <td>{{ row.durasi_proyek_baru }}</td>
+                            <td><strong>{{ row.delta_durasi }}</strong></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if selected and perbandingan %}
+        <div class="card" style="border-left: 4px solid var(--accent);">
+            <h3>🔍 Perbandingan: {{ selected.name }}</h3>
+            <p class="interpretation-text">{{ perbandingan.ringkasan }}</p>
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-title">Durasi awal → skenario</div>
+                    <div class="kpi-value">{{ perbandingan.durasi_awal }} → {{ perbandingan.durasi_baru }}</div>
+                    <div class="kpi-sub">Selisih {{ perbandingan.selisih_durasi }} {{ active_project_info.time_unit }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Aktivitas kritis</div>
+                    <div class="kpi-value">{{ perbandingan.jumlah_kritis_awal }} → {{ perbandingan.jumlah_kritis_baru }}</div>
+                </div>
+            </div>
+            <p><strong>Jalur kritis awal:</strong>
+                {% for j in perbandingan.jalur_awal %}<span class="badge-critical">{{ j }}</span>{% endfor %}
+            </p>
+            <p><strong>Jalur kritis skenario:</strong>
+                {% for j in perbandingan.jalur_baru %}<span class="badge-critical">{{ j }}</span>{% endfor %}
+            </p>
+            {% if perbandingan.berubah_status %}
+                <p>
+                    {% for x in perbandingan.berubah_status %}
+                        <span class="badge-pred">{{ x.id }}: {{ x.arah }}</span>
+                    {% endfor %}
+                </p>
+            {% endif %}
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>ES awal</th><th>ES baru</th><th>Δ ES</th>
+                            <th>EF awal</th><th>EF baru</th><th>Δ EF</th>
+                            <th>LS awal</th><th>LS baru</th>
+                            <th>LF awal</th><th>LF baru</th>
+                            <th>Slack awal</th><th>Slack baru</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in perbandingan.per_aktivitas %}
+                            <tr class="{% if row.status_berubah %}row-critical{% endif %}">
+                                <td><code>{{ row.id }}</code></td>
+                                <td>{{ row.ES_awal }}</td><td>{{ row.ES_baru }}</td><td>{{ row.delta_ES }}</td>
+                                <td>{{ row.EF_awal }}</td><td>{{ row.EF_baru }}</td><td>{{ row.delta_EF }}</td>
+                                <td>{{ row.LS_awal }}</td><td>{{ row.LS_baru }}</td>
+                                <td>{{ row.LF_awal }}</td><td>{{ row.LF_baru }}</td>
+                                <td>{{ row.slack_awal }}</td><td>{{ row.slack_baru }}</td>
+                                <td>
+                                    {% if row.status_berubah %}
+                                        {{ "nonkritis → kritis" if row.kritis_baru else "kritis → nonkritis" }}
+                                    {% elif row.kritis_baru %}
+                                        <span class="badge-critical">KRITIS</span>
+                                    {% else %}
+                                        <span class="badge-non-critical">NON-KRITIS</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>1. Gantt Chart ES–EF (Jadwal Awal dan Skenario)</h3>
+            <p class="text-muted">Perbandingan jadwal tercepat (<strong>Early Start – Early Finish</strong>) antara jadwal awal dan hasil skenario.</p>
+            <div class="gantt-compare-grid">
+                <div class="gantt-compare-panel">
+                    <h4>Jadwal awal (ES–EF)</h4>
+                    {{ gantt_awal_html|safe }}
+                </div>
+                <div class="gantt-compare-panel">
+                    <h4>Skenario: {{ selected.name }} (ES–EF)</h4>
+                    {{ gantt_skenario_html|safe }}
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>2. Gantt Chart LS–LF (Jadwal Awal dan Skenario)</h3>
+            <p class="text-muted">Perbandingan jadwal paling lambat tanpa menunda proyek (<strong>Late Start – Late Finish</strong>) antara jadwal awal dan hasil skenario.</p>
+            <div class="gantt-compare-grid">
+                <div class="gantt-compare-panel">
+                    <h4>Jadwal awal (LS–LF)</h4>
+                    {{ gantt_awal_ls_html|safe }}
+                </div>
+                <div class="gantt-compare-panel">
+                    <h4>Skenario: {{ selected.name }} (LS–LF)</h4>
+                    {{ gantt_skenario_ls_html|safe }}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <template id="change-row-template">
+        {{ render_change_row(removable=true) }}
+    </template>
+    <script>
+    const TYPE_TO_MODE = {
+        schedule_earlier: 'shift_earlier',
+        schedule_later: 'shift_later',
+        duration_extend: 'extend_duration',
+        duration_shorten: 'shorten_duration',
+    };
+    const MODE_TO_TYPE = {
+        shift_earlier: 'schedule_earlier',
+        shift_later: 'schedule_later',
+        extend_duration: 'duration_extend',
+        shorten_duration: 'duration_shorten',
+    };
+    const TIME_UNIT = {{ active_project_info.time_unit|tojson }};
+
+    function fmtNum(v) {
+        return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/\.00$/, '');
+    }
+
+    function updateRowPreview(row) {
+        const actSel = row.querySelector('select[name="change_activity"]');
+        const modeSel = row.querySelector('select[name="change_mode"]');
+        const amtInp = row.querySelector('input[name="change_amount"]');
+        const box = row.querySelector('.change-row-preview');
+        if (!actSel || !modeSel || !amtInp || !box) return;
+
+        const amt = parseFloat(amtInp.value);
+        if (!amtInp.value || Number.isNaN(amt) || amt <= 0) {
+            box.style.display = 'none';
+            box.classList.remove('is-error');
+            return;
+        }
+
+        const opt = actSel.options[actSel.selectedIndex];
+        const aid = opt.value;
+        const es = parseFloat(opt.getAttribute('data-es') || '0');
+        const dur = parseFloat(opt.getAttribute('data-dur') || '0');
+        const mode = modeSel.value;
+
+        box.style.display = 'block';
+        box.classList.remove('is-error');
+
+        if (mode === 'shift_earlier') {
+            const baru = es - amt;
+            if (baru < 0) {
+                box.classList.add('is-error');
+                box.textContent = `Tidak valid: ${aid} mulai ${TIME_UNIT} ke-${fmtNum(baru)} (tidak boleh < 0)`;
+            } else {
+                box.textContent = `Pratinjau: ${aid} dimulai ${TIME_UNIT} ke-${fmtNum(es)} → ke-${fmtNum(baru)} (-${fmtNum(amt)})`;
+            }
+        } else if (mode === 'shift_later') {
+            const baru = es + amt;
+            box.textContent = `Pratinjau: ${aid} dimulai ${TIME_UNIT} ke-${fmtNum(es)} → ke-${fmtNum(baru)} (+${fmtNum(amt)})`;
+        } else if (mode === 'extend_duration') {
+            const baru = dur + amt;
+            box.textContent = `Pratinjau: durasi ${aid} ${fmtNum(dur)} → ${fmtNum(baru)} ${TIME_UNIT} (+${fmtNum(amt)})`;
+        } else if (mode === 'shorten_duration') {
+            const baru = dur - amt;
+            if (baru <= 0) {
+                box.classList.add('is-error');
+                box.textContent = `Tidak valid: durasi ${aid} menjadi ${fmtNum(baru)} (harus > 0)`;
+            } else {
+                box.textContent = `Pratinjau: durasi ${aid} ${fmtNum(dur)} → ${fmtNum(baru)} ${TIME_UNIT} (-${fmtNum(amt)})`;
+            }
+        }
+    }
+
+    function syncTypeFromRows() {
+        const typeSel = document.getElementById('type');
+        const host = document.getElementById('change-rows');
+        if (!typeSel || !host) return;
+        const modes = Array.from(host.querySelectorAll('select[name="change_mode"]')).map(s => s.value);
+        const unik = Array.from(new Set(modes));
+        if (unik.length === 1 && MODE_TO_TYPE[unik[0]]) {
+            typeSel.value = MODE_TO_TYPE[unik[0]];
+        } else {
+            typeSel.value = 'custom';
+        }
+    }
+
+    function bindRowEvents(row) {
+        const actSel = row.querySelector('select[name="change_activity"]');
+        const modeSel = row.querySelector('select[name="change_mode"]');
+        const amtInp = row.querySelector('input[name="change_amount"]');
+        if (actSel) actSel.addEventListener('change', () => updateRowPreview(row));
+        if (modeSel) modeSel.addEventListener('change', () => {
+            updateRowPreview(row);
+            syncTypeFromRows();
+        });
+        if (amtInp) amtInp.addEventListener('input', () => updateRowPreview(row));
+        updateRowPreview(row);
+    }
+
+    function addChangeRow() {
+        const tpl = document.getElementById('change-row-template');
+        const host = document.getElementById('change-rows');
+        const typeSel = document.getElementById('type');
+        if (!tpl || !host) return;
+        const frag = tpl.content.cloneNode(true);
+        const row = frag.querySelector('.change-row');
+        if (row && typeSel && TYPE_TO_MODE[typeSel.value]) {
+            const modeSel = row.querySelector('select[name="change_mode"]');
+            if (modeSel) modeSel.value = TYPE_TO_MODE[typeSel.value];
+        }
+        host.appendChild(frag);
+        const rows = host.querySelectorAll('.change-row');
+        if (rows.length) bindRowEvents(rows[rows.length - 1]);
+    }
+
+    function removeChangeRow(btn) {
+        const row = btn.closest('.change-row');
+        const host = document.getElementById('change-rows');
+        if (!row || !host) return;
+        if (host.querySelectorAll('.change-row').length > 1) {
+            row.remove();
+            syncTypeFromRows();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const typeSel = document.getElementById('type');
+        const host = document.getElementById('change-rows');
+        if (host) {
+            host.querySelectorAll('.change-row').forEach(bindRowEvents);
+        }
+        if (typeSel && host) {
+            typeSel.addEventListener('change', () => {
+                const targetMode = TYPE_TO_MODE[typeSel.value];
+                if (!targetMode) return;
+                host.querySelectorAll('.change-row').forEach(row => {
+                    const modeSel = row.querySelector('select[name="change_mode"]');
+                    if (modeSel) modeSel.value = targetMode;
+                    updateRowPreview(row);
+                });
+            });
+        }
+    });
+    </script>
+{% endif %}
+{% endblock %}

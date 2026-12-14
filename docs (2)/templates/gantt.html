@@ -1,0 +1,68 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <div class="card-header-flex">
+    <div>
+      <h1>Gantt Chart Interaktif</h1>
+      <p class="subtitle">Visualisasi jadwal proyek berdasarkan hasil CPM (Start = ES, Finish = EF). Diurutkan secara topologis dari aktivitas awal.</p>
+    </div>
+    {% if has_activities %}
+    <div class="export-btn-group" style="display: flex; gap: 0.5rem">
+      <a href="{{ url_for('export_gantt', format='png') }}" class="btn btn-secondary" title="Unduh gambar resolusi tinggi PNG"> 🖼️ Ekspor PNG </a>
+      <a href="{{ url_for('export_gantt', format='html') }}" class="btn btn-primary" title="Unduh file HTML interaktif mandiri"> 🌐 Ekspor HTML </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if not has_activities %}
+<div class="card empty-state">
+  <div class="empty-icon">📊</div>
+  <h2>Data Aktivitas Belum Tersedia</h2>
+  <p>Silakan tambahkan data aktivitas proyek terlebih dahulu untuk membangun Gantt Chart.</p>
+  <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+</div>
+{% else %}
+<!-- Kartu Ringkasan Gantt -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-title">Durasi Total Jadwal</div>
+    <div class="kpi-value">{{ durasi_proyek }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">Garis batas deadline proyek</div>
+  </div>
+
+  <div class="kpi-card highlight-critical">
+    <div class="kpi-title">Batang Kritis (Merah)</div>
+    <div class="kpi-value">{{ total_kritis }} <span class="unit">aktivitas</span></div>
+    <div class="kpi-sub">Tidak boleh tertunda (Slack = 0)</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Batang Non-Kritis (Biru)</div>
+    <div class="kpi-value">{{ total_non_kritis }} <span class="unit">aktivitas</span></div>
+    <div class="kpi-sub">Memiliki kelonggaran waktu (Slack > 0)</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Total Baris Aktivitas</div>
+    <div class="kpi-value">{{ total_aktivitas }}</div>
+    <div class="kpi-sub">Tersusun menurut urutan ketergantungan</div>
+  </div>
+</div>
+
+<!-- Grafik Gantt Chart Plotly -->
+<div class="card" style="padding: 1rem">
+  <div class="gantt-container" style="width: 100%; min-height: 440px">{{ plot_html|safe }}</div>
+</div>
+
+<!-- Informasi Petunjuk Membaca Gantt -->
+<div class="card">
+  <h3>💡 Fitur & Petunjuk Gantt Chart</h3>
+  <ul style="font-size: 0.88rem; padding-left: 1.25rem; line-height: 1.6; color: var(--text-secondary)">
+    <li><strong>Skala Waktu Numerik:</strong> Sumbu horizontal merepresentasikan waktu relatif ({{ active_project_info.time_unit }} ke-0, 1, 2, ...).</li>
+    <li><strong>Urutan Topologis:</strong> Aktivitas disusun dari atas ke bawah mengikuti alur pengerjaan awal hingga akhir.</li>
+    <li><strong>Aktivitas Paralel:</strong> Aktivitas yang dapat dikerjakan secara bersamaan berada pada baris berbeda dengan rentang waktu yang saling bersinggungan.</li>
+    <li><strong>Interaktivitas & Tooltip:</strong> Arahkan kursor pada batang untuk melihat rincian waktu mulai (ES), waktu selesai (EF), durasi, dan total slack.</li>
+    <li><strong>Ekspor File:</strong> Gunakan tombol <em>Ekspor PNG</em> untuk menyematkan ke dokumen laporan, atau <em>Ekspor HTML</em> untuk membagikan grafik interaktif yang dapat dibuka di perangkat lain tanpa server.</li>
+  </ul>
+</div>
+{% endif %} {% endblock %}

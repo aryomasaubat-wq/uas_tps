@@ -1,0 +1,177 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <h1>Data Aktivitas & Ketergantungan</h1>
+  <p class="subtitle">Kelola daftar aktivitas, relasi predecessor, durasi CPM, dan estimasi waktu PERT (a, m, b).</p>
+</div>
+
+{% if warning_count %}
+<div class="alert alert-warning">⚠️ {{ warning_count }}</div>
+{% endif %}
+
+<div class="two-column-layout">
+  <!-- Formulir Tambah Aktivitas -->
+  <div class="card">
+    <h3>➕ Tambah Aktivitas</h3>
+    <form action="{{ url_for('activities') }}" method="post" class="standard-form">
+      <div class="form-row">
+        <div class="form-group col" style="flex: 1">
+          <label for="id">ID Aktivitas <span class="required">*</span></label>
+          <input type="text" id="id" name="id" required placeholder="misal: A" value="{{ form_data.id if form_data else '' }}" />
+          <small class="form-hint">Unik (huruf/kode singkat).</small>
+        </div>
+
+        <div class="form-group col" style="flex: 2">
+          <label for="name">Nama Aktivitas <span class="required">*</span></label>
+          <input type="text" id="name" name="name" required placeholder="misal: Studi Kelayakan" value="{{ form_data.name if form_data else '' }}" />
+        </div>
+      </div>
+
+      <!-- Pilihan Predecessor (Finish-to-Start) -->
+      <div class="form-group">
+        <label>Predecessor (Aktivitas Pendahulu)</label>
+        {% if activities and activities|length > 0 %}
+        <div class="predecessor-select-container">
+          {% for act in activities %}
+          <label class="checkbox-label">
+            <input type="checkbox" name="predecessors" value="{{ act.id }}" {% if form_data and act.id in form_data.predecessors %}checked{% endif %} />
+            <code>{{ act.id }}</code> — {{ act.name }}
+          </label>
+          {% endfor %}
+        </div>
+        <small class="form-hint">Kosongkan jika aktivitas ini merupakan aktivitas awal.</small>
+        {% else %}
+        <p class="text-muted" style="font-size: 0.85rem">Belum ada aktivitas pendahulu. Aktivitas pertama ini akan menjadi aktivitas awal (ES = 0).</p>
+        {% endif %}
+      </div>
+
+      <!-- Durasi CPM -->
+      <div class="form-group">
+        <label for="duration">Durasi CPM (Bilangan Bulat) <span class="required">*</span></label>
+        <input type="number" min="1" step="1" id="duration" name="duration" required placeholder="misal: 4" value="{{ form_data.duration if form_data else '' }}" oninput="autoFillPert(this.value)" />
+        <small class="form-hint">Durasi deterministik dalam satuan <strong>{{ active_project_info.time_unit }}</strong>.</small>
+      </div>
+
+      <!-- Estimasi PERT (a, m, b) -->
+      <div class="pert-input-box">
+        <div class="pert-box-header">
+          <strong>Estimasi Waktu PERT (Syarat: a ≤ m ≤ b)</strong>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="syncPertWithDuration()">Isi dari Durasi CPM</button>
+        </div>
+        <div class="form-row">
+          <div class="form-group col">
+            <label for="a">Optimis (a) <span class="required">*</span></label>
+            <input type="number" step="1" min="0" id="a" name="a" required placeholder="a" value="{{ form_data.a if form_data else '' }}" />
+          </div>
+          <div class="form-group col">
+            <label for="m">Paling Mungkin (m) <span class="required">*</span></label>
+            <input type="number" step="1" min="0" id="m" name="m" required placeholder="m" value="{{ form_data.m if form_data else '' }}" />
+          </div>
+          <div class="form-group col">
+            <label for="b">Pesimis (b) <span class="required">*</span></label>
+            <input type="number" step="1" min="0" id="b" name="b" required placeholder="b" value="{{ form_data.b if form_data else '' }}" />
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem">➕ Tambah Aktivitas</button>
+    </form>
+  </div>
+
+  <!-- Tabel Daftar Aktivitas Proyek -->
+  <div class="card">
+    <div class="card-header-flex">
+      <h3>📋 Tabel Aktivitas ({{ activities|length }})</h3>
+      <span class="badge-active">{{ active_project_info.time_unit|upper }}</span>
+    </div>
+
+    {% if activities and activities|length > 0 %}
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nama</th>
+            <th>Predecessor</th>
+            <th>Durasi CPM</th>
+            <th>PERT (a, m, b)</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for act in activities %}
+          <tr>
+            <td>
+              <strong><code>{{ act.id }}</code></strong>
+            </td>
+            <td>{{ act.name }}</td>
+            <td>
+              {% if act.predecessors and act.predecessors|length > 0 %} {% for p in act.predecessors %}
+              <span class="badge-pred">{{ p }}</span>
+              {% endfor %} {% else %}
+              <span class="text-muted"><em>Awal</em></span>
+              {% endif %}
+            </td>
+            <td><strong>{{ act.duration }}</strong></td>
+            <td><small>a: {{ act.a|int if act.a == act.a|int else act.a }}, m: {{ act.m|int if act.m == act.m|int else act.m }}, b: {{ act.b|int if act.b == act.b|int else act.b }}</small></td>
+            <td>
+              <div class="action-btn-group">
+                <a href="{{ url_for('edit_activity', activity_id=act.id) }}" class="btn btn-sm btn-secondary" title="Edit aktivitas">✏️</a>
+                <form
+                  action="{{ url_for('delete_activity', activity_id=act.id) }}"
+                  method="post"
+                  onsubmit="return confirm('Hapus aktivitas \'{{ act.id }}\'? Referensinya pada aktivitas lain akan dibersihkan otomatis.');"
+                  style="display: inline"
+                >
+                  <button type="submit" class="btn btn-sm btn-danger" title="Hapus aktivitas">🗑️</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="bottom-action-buttons">
+      <a href="{{ url_for('cpm_page') }}" class="btn btn-primary">📐 Jalankan Analisis CPM</a>
+      <a href="{{ url_for('pert_page') }}" class="btn btn-secondary">📈 Jalankan Analisis PERT</a>
+    </div>
+    {% else %}
+    <p class="text-muted">Belum ada aktivitas yang didaftarkan pada proyek ini. Silakan tambahkan aktivitas menggunakan formulir di samping.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  function autoFillPert(val) {
+    const num = parseFloat(val);
+    if (!isNaN(num) && num > 0) {
+      const aField = document.getElementById('a');
+      const mField = document.getElementById('m');
+      const bField = document.getElementById('b');
+      if (!aField.value && !mField.value && !bField.value) {
+        let a = Math.max(1, Math.round(num * 0.8));
+        let m = Math.round(num);
+        let b = Math.max(m, Math.round(num * 1.4));
+        if (a > m) a = m;
+        aField.value = a;
+        mField.value = m;
+        bField.value = b;
+      }
+    }
+  }
+
+  function syncPertWithDuration() {
+    const dur = parseFloat(document.getElementById('duration').value);
+    if (!isNaN(dur) && dur > 0) {
+      let a = Math.max(1, Math.round(dur * 0.8));
+      let m = Math.round(dur);
+      let b = Math.max(m, Math.round(dur * 1.4));
+      if (a > m) a = m;
+      document.getElementById('a').value = a;
+      document.getElementById('m').value = m;
+      document.getElementById('b').value = b;
+    }
+  }
+</script>
+{% endblock %}

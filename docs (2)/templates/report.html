@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <div class="card-header-flex">
+        <div>
+            <h1>Laporan</h1>
+            <p class="subtitle">Pratinjau hasil analisis aktif, lalu ekspor ke PDF atau Excel. Isi kesimpulan dan rekomendasi sebelum unduh.</p>
+        </div>
+    </div>
+</div>
+
+{% if not has_activities %}
+    <div class="card empty-state">
+        <div class="empty-icon">📄</div>
+        <h2>Belum Ada Data untuk Dilaporkan</h2>
+        <p>Pilih proyek aktif dan lengkapi aktivitas terlebih dahulu.</p>
+        <a href="{{ url_for('projects') }}" class="btn btn-primary">Manajemen Proyek</a>
+    </div>
+{% else %}
+    <form action="{{ url_for('report_page') }}" method="post" class="standard-form">
+        <div class="card card-accent-top">
+            <div class="card-header-flex">
+                <div>
+                    <h3>📝 Kesimpulan dan Rekomendasi</h3>
+                    <p class="form-hint" style="margin-top:0.25rem;">Tuliskan catatan analisis manajerial proyek sebelum mengunduh berkas laporan.</p>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="conclusion">Kesimpulan Analisis Jadwal</label>
+                <textarea id="conclusion" name="conclusion" rows="3" placeholder="Tulis kesimpulan mengenai jalur kritis, total durasi, atau estimasi PERT...">{{ notes.conclusion }}</textarea>
+            </div>
+            <div class="form-group">
+                <label for="recommendation">Rekomendasi Tindakan</label>
+                <textarea id="recommendation" name="recommendation" rows="3" placeholder="Tulis rekomendasi manajerial (misal percepatan aktivitas kritis, alokasi sumber daya)...">{{ notes.recommendation }}</textarea>
+            </div>
+            <div class="form-group">
+                <label>Sertakan Skenario Simulasi pada Laporan</label>
+                {% if scenarios %}
+                    <div class="predecessor-select-container">
+                        {% for sc in scenarios %}
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="scenario_ids" value="{{ sc.id }}"
+                                       {% if sc.id in selected_ids %}checked{% endif %}>
+                                <code>{{ sc.id }}</code> — <strong>{{ sc.name }}</strong>
+                            </label>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted" style="padding:0.5rem 0;">Belum ada skenario simulasi. Laporan tetap menyertakan CPM, PERT, dan Gantt Chart dasar.</p>
+                {% endif %}
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-secondary" type="submit" name="action" value="save">💾 Simpan Catatan</button>
+                <button class="btn btn-primary btn-pdf" type="submit" name="action" value="pdf">📕 Unduh PDF</button>
+                <button class="btn btn-primary btn-excel" type="submit" name="action" value="xlsx">📗 Unduh Excel</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="kpi-grid">
+        <div class="kpi-card highlight-cpm">
+            <div class="kpi-title"><span>⏱️ Durasi CPM</span></div>
+            <div class="kpi-value">{{ preview.cpm.durasi_proyek }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+            <div class="kpi-sub">Total waktu penyelesaian jalur kritis</div>
+        </div>
+        <div class="kpi-card highlight-pert-card">
+            <div class="kpi-title"><span>📊 TEp (PERT)</span></div>
+            <div class="kpi-value">{{ "%.2f"|format(preview.pert.te_proyek) }}</div>
+            <div class="kpi-sub">Estimasi rata-rata durasi proyek</div>
+        </div>
+        <div class="kpi-card highlight-pert">
+            <div class="kpi-title"><span>🎯 Probabilitas Target</span></div>
+            <div class="kpi-value">{{ "%.2f"|format(preview.pert.persentase_probabilitas) }}%</div>
+            <div class="kpi-sub">Target: {{ active_project_info.target }} {{ active_project_info.time_unit }}</div>
+        </div>
+        <div class="kpi-card highlight-scenarios">
+            <div class="kpi-title"><span>🔄 Skenario Dipilih</span></div>
+            <div class="kpi-value">{{ preview.scenarios|length }}</div>
+            <div class="kpi-sub">Masuk dalam lampiran perbandingan</div>
+        </div>
+    </div>
+
+    <div class="card card-preview-report">
+        <h3>📋 Pratinjau Isi Laporan</h3>
+        <ul class="report-features-list">
+            <li><strong>Informasi Proyek:</strong> ID <code>{{ active_project_info.id }}</code> — {{ active_project_info.name }}</li>
+            <li><strong>Aktivitas & Ketergantungan:</strong> {{ preview.activities|length }} aktivitas beserta relasi predecessor Finish-to-Start</li>
+            <li><strong>Analisis CPM & PERT:</strong> Tabel ES, EF, LS, LF, Slack, Jalur Kritis, Varians, Standar Deviasi, dan Z-Score</li>
+            <li><strong>Gantt Chart Visual:</strong> Diagram batang jadwal berurutan topologis (disertakan pada laporan PDF)</li>
+            <li><strong>Hasil Simulasi:</strong> Analisis sensitivitas dan perbandingan skenario yang dicentang</li>
+            <li><strong>Catatan Manajerial:</strong> Kesimpulan dan rekomendasi tindakan proyek</li>
+        </ul>
+        <div class="excel-sheets-note">
+            <span>📑 <strong>Format Lembar Kerja Excel (.xlsx):</strong> Proyek, Aktivitas, CPM, PERT, Jalur Kritis, Simulasi, dan Perbandingan Jadwal.</span>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

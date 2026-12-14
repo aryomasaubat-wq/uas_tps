@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} — Sistem Manajemen Proyek</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-header-top">
+                <h2>📊 PM App</h2>
+                <button class="sidebar-close-btn" onclick="toggleSidebar()" type="button" aria-label="Tutup Menu">&times;</button>
+            </div>
+            <div class="project-indicator">
+                {% if active_project_info %}
+                    <span class="badge-active">PROYEK AKTIF</span>
+                    <strong class="project-name" title="{{ active_project_info.name }}">{{ active_project_info.name }}</strong>
+                    <small class="project-id">({{ active_project_info.id }})</small>
+                {% else %}
+                    <span class="badge-none">TIDAK ADA PROYEK</span>
+                    <small class="no-project-text">Pilih atau buat proyek</small>
+                {% endif %}
+            </div>
+        </div>
+
+        <nav>
+            <ul>
+                <li><a href="{{ url_for('dashboard') }}" class="{% if request.path == '/' %}active{% endif %}">🏠 Dashboard</a></li>
+                <li><a href="{{ url_for('projects') }}" class="{% if request.path.startswith('/projects') %}active{% endif %}">📁 Manajemen Proyek</a></li>
+                <li><a href="{{ url_for('activities') }}" class="{% if request.path.startswith('/activities') %}active{% endif %}">📋 Data Aktivitas</a></li>
+                <li><a href="{{ url_for('network_page') }}" class="{% if request.path == '/network' %}active{% endif %}">🔗 Jaringan Proyek</a></li>
+                <li><a href="{{ url_for('cpm_page') }}" class="{% if request.path == '/cpm' %}active{% endif %}">📐 Analisis CPM</a></li>
+                <li><a href="{{ url_for('pert_page') }}" class="{% if request.path == '/pert' %}active{% endif %}">📈 Analisis PERT</a></li>
+                <li><a href="{{ url_for('gantt_page') }}" class="{% if request.path == '/gantt' %}active{% endif %}">📊 Gantt Chart</a></li>
+                <li><a href="{{ url_for('simulation_page') }}" class="{% if request.path == '/simulation' %}active{% endif %}">🔄 Simulasi</a></li>
+                <li><a href="{{ url_for('report_page') }}" class="{% if request.path == '/report' %}active{% endif %}">📄 Laporan</a></li>
+            </ul>
+        </nav>
+
+        <div class="theme-toggle">
+            <button onclick="toggleTheme()" id="theme-btn" type="button">🌙 Mode Gelap</button>
+        </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar()"></div>
+
+    <main class="content">
+        <header class="top-bar">
+            <div class="top-bar-left">
+                <button class="mobile-toggle-btn" id="mobileToggleBtn" onclick="toggleSidebar()" type="button" aria-label="Buka Menu">
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                    <span class="bar"></span>
+                </button>
+                {% if active_project_info %}
+                    <div class="current-project-pill" title="{{ active_project_info.name }}">
+                        <span class="status-indicator-dot"></span>
+                        <span class="current-project-label">Aktif:</span>
+                        <strong class="current-project-title">{{ active_project_info.name }}</strong>
+                        <span class="current-project-code">{{ active_project_info.id }}</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if active_project_info %}
+                <div class="top-bar-right">
+                    <div class="quick-project-selector">
+                        <div class="selector-icon">🔄</div>
+                        <div class="selector-body">
+                            <label for="projectSelector" class="selector-label">GANTI PROYEK</label>
+                            <div class="select-wrapper">
+                                <form action="" method="post" id="quickSelectForm">
+                                    <select id="projectSelector" onchange="if(this.value) { document.getElementById('selectProjForm_' + this.value).submit(); }">
+                                        {% for p in projects_list %}
+                                            <option value="{{ p.id }}" {% if p.id == active_project_info.id %}selected{% endif %}>
+                                                {{ p.name }} ({{ p.id }})
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                                <span class="select-chevron">▾</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% for p in projects_list %}
+                        <form id="selectProjForm_{{ p.id }}" action="{{ url_for('select_project', project_id=p.id) }}" method="post" style="display:none;"></form>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

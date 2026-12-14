@@ -1,0 +1,170 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <div class="card-header-flex">
+    <div>
+      <h1>Analisis Program Evaluation and Review Technique (PERT)</h1>
+      <p class="subtitle">Analisis probabilistik berbasis estimasi waktu 3-titik (optimis, paling mungkin, pesimis) dan distribusi normal.</p>
+    </div>
+    <div>
+      <a href="{{ url_for('cpm_page') }}" class="btn btn-secondary">📐 Lihat Tabel CPM</a>
+      <a href="{{ url_for('network_page') }}" class="btn btn-primary">🔗 Diagram Jaringan</a>
+    </div>
+  </div>
+</div>
+
+{% if not pert_data %}
+<div class="card empty-state">
+  <div class="empty-icon">📈</div>
+  <h2>Data Aktivitas Belum Tersedia</h2>
+  <p>Silakan isi data aktivitas dan estimasi waktu a, m, b terlebih dahulu untuk menjalankan analisis PERT.</p>
+  <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+</div>
+{% else %}
+<!-- Form Simulasi Target Waktu T Dinamis -->
+<div class="card" style="background: var(--bg-primary); border: 1px solid var(--accent)">
+  <div class="card-header-flex">
+    <div>
+      <h3 style="margin-bottom: 0.25rem">🎯 Simulasi Target Waktu Penyelesaian (T)</h3>
+      <small class="text-muted">Ubah nilai target untuk menghitung ulang nilai Z dan probabilitas keberhasilan proyek secara instan.</small>
+    </div>
+    <form action="{{ url_for('pert_page') }}" method="get" style="display: flex; gap: 0.5rem; align-items: center">
+      <label for="targetInput" style="margin-bottom: 0; font-weight: 600">Target (T):</label>
+      <input type="number" step="any" min="0.1" id="targetInput" name="target" value="{{ current_target }}" style="width: 130px; font-weight: bold" />
+      <span style="font-weight: 500">{{ active_project_info.time_unit }}</span>
+      <button type="submit" class="btn btn-sm btn-primary">Hitung Ulang Z</button>
+      {% if current_target != active_project_info.target %}
+      <a href="{{ url_for('pert_page') }}" class="btn btn-sm btn-secondary" title="Kembalikan ke target bawaan proyek">Reset</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<!-- Kartu KPI Ringkasan PERT -->
+<div class="kpi-grid">
+  <div class="kpi-card highlight-pert">
+    <div class="kpi-title">Probabilitas Selesai (T ≤ {{ current_target }})</div>
+    <div class="kpi-value">{{ "%.2f"|format(pert_data.persentase_probabilitas) }}%</div>
+    <div class="kpi-sub">{% if pert_data.z_score is not none %} Z = {{ "%.4f"|format(pert_data.z_score) }} (Distribusi Normal Φ(Z)) {% else %} Deterministik (Varians = 0) {% endif %}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Expected Time Proyek (TEp)</div>
+    <div class="kpi-value">{{ "%.2f"|format(pert_data.te_proyek) }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">Rata-rata durasi jalur kritis PERT</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Standar Deviasi Proyek (σp)</div>
+    <div class="kpi-value">{{ "%.2f"|format(pert_data.sigma_proyek) }} <span class="unit">{{ active_project_info.time_unit }}</span></div>
+    <div class="kpi-sub">Varians Proyek Vp = {{ "%.4f"|format(pert_data.varians_proyek) }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-title">Perbandingan Jalur Kritis</div>
+    <div class="kpi-value" style="font-size: 1.25rem; font-weight: 600">
+      {% if pert_data.jalur_sama %}
+      <span style="color: var(--success)">Identik (Sama)</span>
+      {% else %}
+      <span style="color: var(--warning)">Bergeser (Beda)</span>
+      {% endif %}
+    </div>
+    <div class="kpi-sub">CPM vs Jalur Kritis PERT</div>
+  </div>
+</div>
+
+<!-- Kotak Catatan Khusus & Penjelasan Perbedaan Jalur -->
+{% if pert_data.catatan_kasus_khusus %}
+<div class="alert alert-info">ℹ️ <strong>Kasus Khusus Varians 0:</strong> {{ pert_data.catatan_kasus_khusus }}</div>
+{% endif %} {% if pert_data.catatan_multi_jalur %}
+<div class="alert alert-warning">⚠️ <strong>Prinsip Konservatif Multi-Jalur:</strong> {{ pert_data.catatan_multi_jalur }}</div>
+{% endif %} {% if not pert_data.jalur_sama %}
+<div class="card" style="border-left: 4px solid var(--warning); background: rgba(245, 158, 11, 0.05)">
+  <h3 style="color: var(--warning)">⚠️ Perbedaan Jalur Kritis CPM vs PERT Terdeteksi</h3>
+  <p style="font-size: 0.92rem; line-height: 1.5; margin-bottom: 0.5rem">{{ pert_data.penjelasan_perbedaan }}</p>
+  <div style="display: flex; gap: 2rem; margin-top: 0.75rem; font-size: 0.88rem">
+    <div>
+      <strong>Jalur Kritis CPM:</strong>
+      <code>{{ pert_data.cpm_reguler.jalur_kritis }}</code> (Durasi: {{ pert_data.cpm_reguler.durasi }} {{ active_project_info.time_unit }})
+    </div>
+    <div>
+      <strong>Jalur Kritis PERT:</strong>
+      <code>{{ pert_data.jalur_kritis_pert }}</code> (TEp: {{ "%.2f"|format(pert_data.te_proyek) }} {{ active_project_info.time_unit }})
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Interpretasi & Asumsi Teoretis -->
+<div class="dashboard-details-grid">
+  <div class="card">
+    <h3>📖 Interpretasi Hasil Analisis</h3>
+    <div class="pert-summary-box">
+      <p class="interpretation-text">{{ pert_data.interpretasi }}</p>
+    </div>
+    <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5">
+      Nilai Z = <code>{{ "%.4f"|format(pert_data.z_score) if pert_data.z_score is not none else 'N/A' }}</code> dihitung menggunakan rumus <code>Z = (T - TEp) / σp</code>. Probabilitas kumulatif
+      <code>Φ(Z) = {{ "%.4f"|format(pert_data.probabilitas) }}</code> diperoleh menggunakan fungsi error bawaan (<code>math.erf</code>).
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>⚖️ Asumsi & Keterbatasan Metode PERT</h3>
+    <ul style="font-size: 0.85rem; padding-left: 1.25rem; line-height: 1.6; color: var(--text-secondary)">
+      {% for item in pert_data.asumsi_dan_keterbatasan %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<!-- Tabel Rincian Parameter PERT per Aktivitas -->
+<div class="card">
+  <div class="card-header-flex">
+    <h3>📋 Tabel Parameter Aktivitas PERT</h3>
+    <span class="badge-active">{{ pert_data.tabel_aktivitas|length }} Aktivitas</span>
+  </div>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nama Aktivitas</th>
+          <th>Optimis (a)</th>
+          <th>Paling Mungkin (m)</th>
+          <th>Pesimis (b)</th>
+          <th>Expected Time (TE)</th>
+          <th>Varians (V)</th>
+          <th>Std. Deviasi (σ)</th>
+          <th>Pada Jalur Kritis?</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for aid, row in pert_data.tabel_aktivitas.items() %} {% set is_crit = aid in pert_data.aktivitas_kritis_pert %}
+        <tr class="{% if is_crit %}row-critical{% endif %}">
+          <td>
+            <strong><code>{{ row.id }}</code></strong>
+          </td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.a|int if row.a == row.a|int else row.a }}</td>
+          <td>{{ row.m|int if row.m == row.m|int else row.m }}</td>
+          <td>{{ row.b|int if row.b == row.b|int else row.b }}</td>
+          <td><strong>{{ "%.2f"|format(row.te) }}</strong></td>
+          <td>{{ "%.4f"|format(row.varians) }}</td>
+          <td>{{ "%.2f"|format(row.standar_deviasi) }}</td>
+          <td>
+            {% if is_crit %}
+            <span class="badge-critical">YA (Kritis)</span>
+            {% else %}
+            <span class="badge-non-critical">TIDAK</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top: 1rem; font-size: 0.8rem; color: var(--text-secondary)"><em>Rumus:</em> <code>TE = (a + 4m + b) / 6</code> &nbsp;|&nbsp; <code>Varians = ((b - a) / 6)²</code> &nbsp;|&nbsp; <code>σ = √Varians</code></div>
+</div>
+{% endif %} {% endblock %}

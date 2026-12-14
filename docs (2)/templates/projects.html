@@ -1,0 +1,110 @@
+{% extends "base.html" %} {% block content %}
+<div class="page-header">
+  <h1>Manajemen Proyek</h1>
+  <p class="subtitle">Buat proyek baru, kelola proyek yang tersimpan, atau pilih proyek aktif.</p>
+</div>
+
+<div class="two-column-layout">
+  <!-- Formulir Buat Proyek Baru -->
+  <div class="card">
+    <h3>➕ Buat Proyek Baru</h3>
+    <form action="{{ url_for('projects') }}" method="post" class="standard-form">
+      <div class="form-group">
+        <label for="id">ID Proyek (Unik) <span class="required">*</span></label>
+        <input type="text" id="id" name="id" required placeholder="misal: PRJ-001" value="{{ form_data.id if form_data else '' }}" />
+        <small class="form-hint">Hanya alfanumerik, strip, atau garis bawah.</small>
+      </div>
+
+      <div class="form-group">
+        <label for="name">Nama Proyek <span class="required">*</span></label>
+        <input type="text" id="name" name="name" required placeholder="misal: Pembangunan Sistem E-Commerce" value="{{ form_data.name if form_data else '' }}" />
+      </div>
+
+      <div class="form-group">
+        <label for="description">Deskripsi Proyek</label>
+        <textarea id="description" name="description" rows="3" placeholder="Deskripsi ringkas lingkup proyek...">{{ form_data.description if form_data else '' }}</textarea>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col">
+          <label for="start_date">Tanggal Mulai</label>
+          <input type="date" id="start_date" name="start_date" value="{{ form_data.start_date if form_data else '' }}" />
+          <small class="form-hint">Informatif; perhitungan memakai skala waktu relatif.</small>
+        </div>
+
+        <div class="form-group col">
+          <label for="time_unit">Satuan Waktu <span class="required">*</span></label>
+          <select id="time_unit" name="time_unit">
+            <option value="hari" {% if form_data and form_data.time_unit == "hari" %}selected{% endif %}>Hari</option>
+            <option value="minggu" {% if form_data and form_data.time_unit == "minggu" %}selected{% endif %}>Minggu</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="target">Target Penyelesaian Proyek (T) <span class="required">*</span></label>
+        <input type="number" step="any" min="0.1" id="target" name="target" required placeholder="misal: 30" value="{{ form_data.target if form_data else '' }}" />
+        <small class="form-hint">Digunakan dalam perhitungan probabilitas PERT.</small>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%">💾 Simpan & Buka Proyek</button>
+    </form>
+  </div>
+
+  <!-- Daftar Proyek Tersimpan -->
+  <div class="card">
+    <h3>📁 Daftar Proyek Tersimpan</h3>
+    {% if projects and projects|length > 0 %}
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>ID & Nama</th>
+            <th>Aktivitas</th>
+            <th>Target</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in projects %}
+          <tr class="{% if active_project_info and active_project_info.id == p.id %}row-active{% endif %}">
+            <td>
+              {% if active_project_info and active_project_info.id == p.id %}
+              <span class="badge-active">Aktif</span>
+              {% else %}
+              <form action="{{ url_for('select_project', project_id=p.id) }}" method="post" style="display: inline">
+                <button type="submit" class="btn btn-sm btn-secondary" title="Jadikan proyek aktif">Pilih</button>
+              </form>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ p.name }}</strong><br />
+              <small><code>{{ p.id }}</code></small>
+            </td>
+            <td>{{ p.activity_count }}</td>
+            <td>{{ p.target }} {{ p.time_unit }}</td>
+            <td>
+              <div class="action-btn-group">
+                <a href="{{ url_for('edit_project', project_id=p.id) }}" class="btn btn-sm btn-secondary" title="Edit info">✏️</a>
+                <form
+                  action="{{ url_for('delete_project', project_id=p.id) }}"
+                  method="post"
+                  onsubmit="return confirm('Apakah Anda yakin ingin menghapus proyek \'{{ p.name }}\'? Semua data aktivitas akan terhapus.');"
+                  style="display: inline"
+                >
+                  <button type="submit" class="btn btn-sm btn-danger" title="Hapus proyek">🗑️</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted">Belum ada file proyek tersimpan. Silakan isi form di samping untuk membuat proyek perdana.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

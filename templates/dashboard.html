@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Dashboard</h1>
+    {% if active_project_info %}
+        <p class="subtitle">Ringkasan status proyek <strong>{{ active_project_info.name }}</strong> ({{ active_project_info.id }})</p>
+    {% endif %}
+</div>
+
+{% if not active_project_info %}
+    <div class="card empty-state">
+        <div class="empty-icon">📁</div>
+        <h2>Belum Ada Proyek Aktif</h2>
+        <p>Silakan buat proyek baru atau pilih proyek yang sudah ada untuk memulai analisis CPM, PERT, dan Gantt Chart.</p>
+        <div class="action-buttons">
+            <a href="{{ url_for('projects') }}" class="btn btn-primary">Buka Manajemen Proyek</a>
+        </div>
+    </div>
+{% else %}
+    {% if summary.warning_count %}
+        <div class="alert alert-warning">
+            ⚠️ <strong>Perhatian:</strong> {{ summary.warning_count }}
+        </div>
+    {% endif %}
+
+    {% if summary.error %}
+        <div class="alert alert-error">
+            ❌ {{ summary.error }}
+        </div>
+    {% endif %}
+
+    <!-- Grid Kartu KPI Utama -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">Total Aktivitas</div>
+            <div class="kpi-value">{{ summary.total_activities }}</div>
+            <div class="kpi-sub">Target rekomendasi: 10–20 aktivitas</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-title">Durasi CPM Proyek</div>
+            <div class="kpi-value">
+                {% if summary.cpm %}
+                    {{ summary.cpm.durasi }} <span class="unit">{{ active_project_info.time_unit }}</span>
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+            <div class="kpi-sub">Target: {{ active_project_info.target }} {{ active_project_info.time_unit }}</div>
+        </div>
+
+        <div class="kpi-card highlight-critical">
+            <div class="kpi-title">Aktivitas Kritis (CPM)</div>
+            <div class="kpi-value">
+                {% if summary.cpm %}
+                    {{ summary.cpm.total_kritis }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+            <div class="kpi-sub">Slack = 0</div>
+        </div>
+
+        <div class="kpi-card highlight-pert">
+            <div class="kpi-title">Probabilitas PERT (T ≤ {{ active_project_info.target }})</div>
+            <div class="kpi-value">
+                {% if summary.pert %}
+                    {{ "%.2f"|format(summary.pert.probabilitas) }}%
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+            <div class="kpi-sub">
+                {% if summary.pert %}
+                    TEp = {{ "%.2f"|format(summary.pert.te_proyek) }} (σp = {{ "%.2f"|format(summary.pert.sigma_proyek) }})
+                {% else %}
+                    Belum dihitung
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Informasi Detail Proyek & Jalur Kritis -->
+    <div class="dashboard-details-grid">
+        <div class="card">
+            <h3>Informasi Proyek</h3>
+            <table class="table-info">
+                <tr>
+                    <th>ID Proyek</th>
+                    <td><code>{{ active_project_info.id }}</code></td>
+                </tr>
+                <tr>
+                    <th>Nama Proyek</th>
+                    <td>{{ active_project_info.name }}</td>
+                </tr>
+                <tr>
+                    <th>Deskripsi</th>
+                    <td>{{ active_project_info.description or '-' }}</td>
+                </tr>
+                <tr>
+                    <th>Tanggal Mulai</th>
+                    <td>{{ active_project_info.start_date or 'Relatif (Hari 0)' }}</td>
+                </tr>
+                <tr>
+                    <th>Target Penyelesaian</th>
+                    <td><strong>{{ active_project_info.target }} {{ active_project_info.time_unit }}</strong></td>
+                </tr>
+            </table>
+            <div style="margin-top: 1rem;">
+                <a href="{{ url_for('edit_project', project_id=active_project_info.id) }}" class="btn btn-secondary">Edit Informasi Proyek</a>
+                <a href="{{ url_for('activities') }}" class="btn btn-primary">Kelola Aktivitas</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Jalur Kritis & Interpretasi PERT</h3>
+            {% if summary.cpm and summary.cpm.jalur_kritis %}
+                <div class="critical-paths-box">
+                    <strong>Jalur Kritis CPM:</strong>
+                    <ul class="path-list">
+                        {% for path in summary.cpm.jalur_kritis %}
+                            <li><span class="badge-critical">{{ path }}</span></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% else %}
+                <p class="text-muted">Belum ada jalur kritis (tambahkan aktivitas dan ketergantungannya).</p>
+            {% endif %}
+
+            {% if summary.pert %}
+                <div class="pert-summary-box">
+                    <strong>Interpretasi PERT:</strong>
+                    <p class="interpretation-text">{{ summary.pert.interpretasi }}</p>
+                </div>
+            {% endif %}
+
+            <div class="quick-nav-buttons">
+                <a href="{{ url_for('cpm_page') }}" class="btn btn-secondary">📐 Analisis CPM</a>
+                <a href="{{ url_for('pert_page') }}" class="btn btn-secondary">📈 Analisis PERT</a>
+                <a href="{{ url_for('gantt_page') }}" class="btn btn-secondary">📊 Gantt Chart</a>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

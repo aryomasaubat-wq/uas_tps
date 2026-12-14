@@ -1,0 +1,181 @@
+{
+  "project": {
+    "id": "KOST-01",
+    "name": "Pembuatan Kost",
+    "description": "",
+    "start_date": "",
+    "target": 90.0,
+    "time_unit": "hari"
+  },
+  "activities": [
+    {
+      "id": "A",
+      "name": "Pengukuran & Pembersihan Lahan",
+      "predecessors": [],
+      "duration": 3,
+      "a": 2,
+      "m": 3,
+      "b": 4
+    },
+    {
+      "id": "B",
+      "name": "Pekerjaan Galian Pondasi",
+      "predecessors": [
+        "A"
+      ],
+      "duration": 4,
+      "a": 3,
+      "m": 4,
+      "b": 6
+    },
+    {
+      "id": "C",
+      "name": "Pemasangan Pondasi Batu Kali & Struktur Bawah",
+      "predecessors": [
+        "B"
+      ],
+      "duration": 7,
+      "a": 6,
+      "m": 7,
+      "b": 10
+    },
+    {
+      "id": "D",
+      "name": "Pekerjaan Struktur Sloof & Kolom Lantai 1",
+      "predecessors": [
+        "C"
+      ],
+      "duration": 8,
+      "a": 6,
+      "m": 8,
+      "b": 11
+    },
+    {
+      "id": "E",
+      "name": "Pasangan Dinding Bata Lantai 1",
+      "predecessors": [
+        "D"
+      ],
+      "duration": 10,
+      "a": 8,
+      "m": 10,
+      "b": 14
+    },
+    {
+      "id": "F",
+      "name": "Pengecoran Plat Lantai 2 / Dak Beton",
+      "predecessors": [
+        "E"
+      ],
+      "duration": 7,
+      "a": 6,
+      "m": 7,
+      "b": 10
+    },
+    {
+      "id": "G",
+      "name": "Pekerjaan Kolom & Balok Lantai 2",
+      "predecessors": [
+        "F"
+      ],
+      "duration": 7,
+      "a": 6,
+      "m": 7,
+      "b": 10
+    },
+    {
+      "id": "H",
+      "name": "Pasangan Dinding Bata Lantai 2",
+      "predecessors": [
+        "G"
+      ],
+      "duration": 9,
+      "a": 7,
+      "m": 9,
+      "b": 13
+    },
+    {
+      "id": "I",
+      "name": "Pekerjaan Rangka & Penutup Atap",
+      "predecessors": [
+        "H"
+      ],
+      "duration": 8,
+      "a": 6,
+      "m": 8,
+      "b": 11
+    },
+    {
+      "id": "J",
+      "name": "Instalasi Listrik & Pemipaan Air / MEP",
+      "predecessors": [
+        "I"
+      ],
+      "duration": 7,
+      "a": 6,
+      "m": 7,
+      "b": 10
+    },
+    {
+      "id": "K",
+      "name": "Pekerjaan Plesteran & Acian Dinding",
+      "predecessors": [
+        "J"
+      ],
+      "duration": 8,
+      "a": 6,
+      "m": 8,
+      "b": 11
+    },
+    {
+      "id": "L",
+      "name": "Pemasangan Keramik Lantai & Kamar Mandi",
+      "predecessors": [
+        "K"
+      ],
+      "duration": 8,
+      "a": 6,
+      "m": 8,
+      "b": 11
+    },
+    {
+      "id": "M",
+      "name": "Pemasangan Pintu, Jendela, & Kusen",
+      "predecessors": [
+        "K"
+      ],
+      "duration": 5,
+      "a": 4,
+      "m": 5,
+      "b": 7
+    },
+    {
+      "id": "N",
+      "name": "Pengecatan Dinding Interior & Eksterior",
+      "predecessors": [
+        "L",
+        "M"
+      ],
+      "duration": 5,
+      "a": 4,
+      "m": 5,
+      "b": 7
+    },
+    {
+      "id": "O",
+      "name": "Finishing, Pemasangan Sanitair, & Pembersihan Akhir",
+      "predecessors": [
+        "N"
+      ],
+      "duration": 4,
+      "a": 3,
+      "m": 4,
+      "b": 6
+    }
+  ],
+  "scenarios": [],
+  "report_notes": {
+    "conclusion": "",
+    "recommendation": ""
+  }
+}
